@@ -5,7 +5,8 @@
 # = Integrantes
 # | Nome | NUSP |
 # |-|-|
-# | Nicholas Eiti Dan | 14600749 |
+# | Nicholas Eiti Dan        | 14600749 |
+# | Lucas Rodrigues Baptista | 15577631 |
 
 
 # %% Funções auxiliares
