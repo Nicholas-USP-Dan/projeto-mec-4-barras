@@ -50,7 +50,7 @@ end
 
 # Comprimentos das barras e constantes (Talvez coloque isso como
 # argumento, não sei)
-const l1, l2, l3, l4 = 13, 10, 8, 10
+const l1, l2, l3, l4 = 10, 13, 8, 10
 const r1 = l1/l2
 const r2 = l1/l4
 const r3 = (l1^2 + l2^2 - l3^2 + l4^2)/(2*l2*l4)
