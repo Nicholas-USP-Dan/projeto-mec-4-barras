@@ -38,6 +38,7 @@ function mpf(x_0 :: T,
     x :: T = x_0
 
     for _ in 1:maxIter
+        old_x = x
         x = ϕ(x)
 
         if ϵRel >= relErr(old_x, x) && res >= abs(f(x))
