@@ -1,96 +1,121 @@
-# Implementação do Projeto da disciplina de SME0104 -- Cálculo Numérico
+# Implementação do Projeto da disciplina de SME0104 - Cálculo Numérico
 #
 # Projeto 1: Sistema mecânico
 #
-# = Integrantes
+# Integrantes:
 # | Nome | NUSP |
 # | Lucas Rodrigues Baptista | 15577631 |
 # | Nicholas Eiti Dan        | 14600749 |
 # | Otávio Biagioni Melo     | 15482604 |
 
+using Plots
 
-# %% Funções auxiliares
-"""
-    relErr(x, y)
+# === Comprimentos das barras e constantes ===
+const l1, l2, l3, l4 = 10.0, 13.0, 8.0, 10.0
+const c1 = l1 / l2
+const c2 = l1 / l4
+const c3 = (l1^2 + l2^2 - l3^2 + l4^2) / (2 * l2 * l4)
 
-Calcula o erro relativo de `x` com relação à `y`.
-"""
-function relErr(x :: T, y :: T) :: AbstractFloat where T <: Real
-    return float((abs(y - x)/max(abs(y), one(T))))
+# === Funções Auxiliares ===
+function freudenstein(alpha, beta)
+    return c1 * cos(beta) - c2 * cos(alpha) - cos(beta - alpha) + c3
 end
 
-"""
-    mpf(x_0, f, ϕ)
+function derivada_freudenstein(alpha, beta)
+    return c2 * sin(alpha) - sin(beta - alpha)
+end
 
-Executa o método do ponto fixo sobre `ϕ` (obtido de `f`) com chute inicial `x_0`.
+function calcular_erro_relativo(atual, novo)
+    return abs(novo - atual) / max(abs(novo), 1.0)
+end
 
-> Obs. `f` é argumento apenas para checar o resíduo do resultado
-> obtido da iteração
-
-"""
-function mpf(x_0 :: T,
-             f :: Function,       # f :: T -> T
-             ϕ :: Function,     # phi :: T -> T
-             maxIter :: Integer = 1000,
-             res :: Real = 1e-8,
-             ϵRel :: Real = 1e-6) :: T where T <: Real
-    old_x :: T = x_0
-    x :: T = x_0
-
-    for _ in 1:maxIter
-        old_x = x
-        x = ϕ(x)
-
-        if ϵRel >= relErr(old_x, x) && res >= abs(f(x))
-            break
+# === Método de Newton-Raphson ===
+function newton_raphson(chute_inicial_alpha, beta; tolerancia=1e-6, max_iter=100)
+    alpha = chute_inicial_alpha
+    
+    for iteracao in 1:max_iter
+        f_val = freudenstein(alpha, beta)
+        df_val = derivada_freudenstein(alpha, beta)
+        
+        # Evita divisão por zero
+        if abs(df_val) < 1e-12 
+            return NaN
         end
+        
+        # Passo de Newton-Raphson: x_{k+1} = x_k - f(x_k)/f'(x_k)
+        novo_alpha = alpha - (f_val / df_val)
+        
+        if !isfinite(novo_alpha)
+            return NaN
+        end
+        
+        # Critério de parada
+        if calcular_erro_relativo(alpha, novo_alpha) <= tolerancia && abs(f_val) <= tolerancia
+            return novo_alpha
+        end
+        
+        alpha = novo_alpha
     end
-
-    return x
+    
+    return NaN # Caso estore limite de iterações
 end
 
-# Comprimentos das barras e constantes (Talvez coloque isso como
-# argumento, não sei)
-const l1, l2, l3, l4 = 10, 13, 8, 10
-const r1 = l1/l2
-const r2 = l1/l4
-const r3 = (l1^2 + l2^2 - l3^2 + l4^2)/(2*l2*l4)
+# === Resolução e Gráficos (Item 2a) ===
+valores_beta_2a = range(0, 5*π/6, length=60)
+raizes_ramo1 = [newton_raphson(-0.1, beta) for beta in valores_beta_2a]
+raizes_ramo2 = [newton_raphson(2*π/3, beta) for beta in valores_beta_2a]
 
-"""
-Função gerada da **equação de Freudenstein**
-```math
-    -\\dfrac{l_1}{l_4} ⋅ cos(α) + \\dfrac{l_1}{l_4} ⋅ cos(β) - cos(β - α) = - \\dfrac{l_1^2 + l_2^2 - l_3^2 + l_4^2}{2 l_2 l_4},
-```
-onde ``l_i`` é o comprimento da ``i``-ézima barra, ``β`` é o ângulo de entrada
-e ``α`` é o ângulo de saída.
+grafico_2a = plot(valores_beta_2a, raizes_ramo1, label="Chute x₀ = -0.1", lw=2, color=:blue)
+plot!(grafico_2a, valores_beta_2a, raizes_ramo2, label="Chute x₀ = 2π/3", lw=2, color=:red, linestyle=:dash)
 
-> Obs. A função está na forma curry, para podermos aplicar o MPF sobre
-> f(β) (que é uma função).
+xlabel!("Ângulo de Entrada β (rad)")
+ylabel!("Ângulo de Saída α (rad)")
+title!("Raízes via Newton-Raphson")
+savefig("item2a.png")
 
-Definimos a função ``f(β)`` de maneira que ``[f(β)](x) = 0`` se e somente se
-``x`` e ``β`` satisfazem a equação de Freudenstein (substituindo ``α`` por ``x``).
-"""
-f = β -> x -> r1*cos(β) - r2*cos(x) - cos(β - x) + r3
+# === Análise de Descontinuidades (Item 2b) ===
+valores_beta_total = range(0, 2*π, length=100)
+raizes_completas_1 = [newton_raphson(-0.1, beta) for beta in valores_beta_total]
+raizes_completas_2 = [newton_raphson(2*π/3, beta) for beta in valores_beta_total]
 
-"Derivada de f."
-df = β -> x -> r2*sin(x) - sin(β - x)
+grafico_2b = plot(valores_beta_total, raizes_completas_1, label="Chute x₀ = -0.1", lw=2, color=:blue)
+plot!(grafico_2b, valores_beta_total, raizes_completas_2, label="Chute x₀ = 2π/3", lw=2, color=:red, linestyle=:dash)
 
-"Derivada segunda de f."
-ddf = β -> x -> r2*cos(x) + cos(β - x)
+xlabel!("Ângulo de Entrada β (rad)")
+ylabel!("Ângulo de Saída α (rad)")
+title!("Descontinuidades do Mecanismo (Não-Grashof)")
+savefig("item2b.png")
 
-"Função tal que ``[f(β)](x) = 0 ⟺  [ϕ(β)](x) = x``."
-ϕ = β -> x -> x - f(β)(x)/df(β)(x)
-"Derivada (sobre x) de `ϕ`"
-dϕ = β -> x -> - (ddf(β)(x) * f(β)(x))/(df(β)(x)^2)
+# === Simulação com Animação (Item 3) ===
+animacao = @animate for i in 1:length(valores_beta_total)
+    beta_atual = valores_beta_total[i]
+    alpha_atual = raizes_completas_2[i] # Simulando o Ramo 2
+    
+    # Articulações fixas
+    x_p1, y_p1 = 0.0, 0.0
+    x_p4, y_p4 = l1, 0.0
+    
+    # Extremidade da barra motriz
+    x_p3, y_p3 = l1 + l4 * cos(beta_atual), l4 * sin(beta_atual)
+    
+    # Verifica se existe uma configuração geométrica válida
+    distancia_p1_p3 = hypot(x_p3, y_p3)
+    mecanismo_fecha = abs(l2 - l3) <= distancia_p1_p3 <= (l2 + l3)
 
-"""
-    αIsolated(x_0, β)
+    # Detecta saltos entre ramos da solução numérica
+    salto_numerico = i > 1 && abs(alpha_atual - raizes_completas_2[i-1]) > 0.5
+    
+    p = plot([x_p1, x_p4], [y_p1, y_p4], color=:black, lw=2, linestyle=:dash,
+             xlims=(-5, 21), ylims=(-15, 15), size=(700,700), aspect_ratio=:equal, legend=false,
+             title="Mecanismo (β = $(round(beta_atual, digits=2)) rad)")
+    plot!(p, [x_p4, x_p3], [y_p4, y_p3], marker=:circle, lw=4, color=:purple)
+    plot!(p, [x_p1], [y_p1], marker=:circle, color=:purple) 
+    
+    # Desenha o mecanismo apenas para soluções válidas
+    if mecanismo_fecha && !salto_numerico && !isnan(alpha_atual)
+        x_p2, y_p2 = l2 * cos(alpha_atual), l2 * sin(alpha_atual)
+        plot!(p, [x_p1, x_p2, x_p3], [y_p1, y_p2, y_p3], marker=:circle, lw=4, color=:purple)
+    end
+end
 
-Calcula `α` (ângulo de saída), dado um chute inicial `x_0` com
-ângulo de entrada `β`.
-
-> Obs. Neste caso, estamos ignorando a interpretação física,
-> esquecendo valores como a gravidade e o momento das barras.
-
-"""
-αIsolated = x_0 -> β -> mpf(x_0, f(β), ϕ(β))
+gif(animacao, "item3.gif", fps=15)
